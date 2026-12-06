@@ -1,0 +1,12 @@
+dodurga-bebek-kutuphanesi 5
+ekolojik-kres 5
+cigdem-emekli-lokali 5
+cankaya-belediyesi-genclik-evi 5
+ilker-mursel-uluc-emekli-lokali 5
+mimar-sinan-mahallesi-kent-lokantasi 5
+ataturk-sanat-merkezi 5
+cankafe-kugulupark 5
+bahcelievler-emekli-lokali 5
+cankaya-genclik-merkezi 5
+cankaya-belediyesi-kent-lokantasi-dikmen 5
+oyuncak-kutuphanesi 5
