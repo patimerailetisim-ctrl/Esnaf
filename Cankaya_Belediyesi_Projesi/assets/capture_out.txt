@@ -3,3 +3,55 @@ OK homepage_full 200 Çankaya Belediyesi https://www.cankaya.bel.tr/
 OK kurumsal 200 Kurumsal - Çankaya Belediyesi https://www.cankaya.bel.tr/sayfalar/kategori/kurumsal
 OK tarihce 200 Tarihçe - Çankaya Belediyesi https://www.cankaya.bel.tr/sayfalar/tarihce
 OK rakamlarla 200 Rakamlarla Çankaya - Çankaya Belediyesi https://www.cankaya.bel.tr/sayfalar/rakamlarla-cankaya
+OK mudurlukler 200 Müdürlükler | Kurumsal Kadro - Çankaya Belediyesi https://www.cankaya.bel.tr/kurumsal/mudurlukler
+OK baskan 200 Başkanımız - Çankaya Belediyesi https://www.cankaya.bel.tr/baskan
+OK misyon 200 Misyonumuz ve Vizyonumuz - Çankaya Belediyesi https://www.cankaya.bel.tr/sayfalar/misyonumuz-ve-vizyonumuz
+OK meclis 200 Meclis Üyeleri | Kurumsal Kadro - Çankaya Belediye https://www.cankaya.bel.tr/kurumsal/meclis-uyeleri
+OK hizmetler 200 Hizmet Konuları - Çankaya Belediyesi - Çankaya Bel https://www.cankaya.bel.tr/hizmetler/kategoriler
+OK hizmet-sosyal 200 Sosyal Hizmetler - Hizmet Konuları - Çankaya Beled https://www.cankaya.bel.tr/hizmetler/kategoriler/sosyal-hizmetler
+OK hizmet-saglik 200 Sağlık - Hizmet Konuları - Çankaya Belediyesi https://www.cankaya.bel.tr/hizmetler/kategoriler/saglik
+OK hizmet-veteriner 200 Sokak Hayvanları, Hayvan ve Veterinerlik - Hizmet  https://www.cankaya.bel.tr/hizmetler/kategoriler/sokak-hayvanlari-hayv
+OK hizmet-egitim 200 Eğitim ve Kurslar - Hizmet Konuları - Çankaya Bele https://www.cankaya.bel.tr/hizmetler/kategoriler/egitim-ve-kurslar
+OK hizmet-spor 200 Spor ve Sağlık - Hizmet Konuları - Çankaya Belediy https://www.cankaya.bel.tr/hizmetler/kategoriler/spor-ve-saglik
+OK hizmet-vergi 200 Vergi Ödemesi - Hizmet Konuları - Çankaya Belediye https://www.cankaya.bel.tr/hizmetler/kategoriler/vergi-odemesi
+OK hizmet-imar 200 İmar: İnşaat ve Yapılaşma - Hizmet Konuları - Çank https://www.cankaya.bel.tr/hizmetler/kategoriler/imar-insaat-ve-yapila
+OK hizmet-zabita 200 Zabıta: Pazar ve İşyeri Denetimi - Hizmet Konuları https://www.cankaya.bel.tr/hizmetler/kategoriler/zabita-pazar-ve-isyer
+OK hizmet-temizlik 200 Sokak Temizliği; Kamu Alanları, Bakım ve Güvenliği https://www.cankaya.bel.tr/hizmetler/kategoriler/sokak-temizligi-kamu-
+OK basvuru-gunduz 200 Gündüz Bakımevleri - Çankaya Belediyesi https://www.cankaya.bel.tr/hizmetler/gunduz-bakimevleri
+OK basvuru-evlilik 200 Evlilik Başvurusu - Çankaya Belediyesi https://www.cankaya.bel.tr/hizmetler/evlilik-basvurusu
+OK basvuru-veteriner 200 Veterinerlik İşlemleri - Çankaya Belediyesi https://www.cankaya.bel.tr/hizmetler/veterinerlik-islemleri
+OK basvuru-yol 200 Yol Asfalt Kaldırım İşlemleri - Çankaya Belediyesi https://www.cankaya.bel.tr/hizmetler/yol-asfalt-kaldirim-islemleri
+OK basvuru-dijital-imar 200 Dijital İmar İşlemleri - Çankaya Belediyesi https://www.cankaya.bel.tr/hizmetler/dijital-imar-islemleri
+FAIL basvuru-portal Page.goto: net::ERR_CONNECTION_RESET at https://basvuru.cankaya.bel.tr/
+Call log:
+  - navigating to 
+FAIL kariyer Page.goto: net::ERR_CONNECTION_RESET at https://kariyer.cankaya.bel.tr/
+Call log:
+  - navigating to 
+OK e-belediye 200 Ana Sayfa - Çankaya Belediyesi https://ebelediye.cankaya.bel.tr/
+OK e-belediye-sicil 200 Sicil Ara - Çankaya Belediyesi https://ebelediye.cankaya.bel.tr/Sicil/SicilAra/
+OK e-belediye-beyan 200 Giriş - Çankaya Belediyesi https://ebelediye.cankaya.bel.tr/Giris/Index/?returnURL=/Beyan/GetirBe
+OK e-belediye-maliyet 200 Bina Birim Değerleri - Çankaya Belediyesi https://ebelediye.cankaya.bel.tr/BinaBirimDegerleri/Index/
+OK e-belediye-vergi 200 Giriş - Çankaya Belediyesi https://ebelediye.cankaya.bel.tr/Giris/Index/?returnURL=/Borc/Index/
+OK imar-durumu 200 ÇANKAYA BELEDİYESİ E-İmar https://imardurumu.cankaya.bel.tr/
+OK dijital-cankaya 200 Çankaya Belediyesi - Universe Online Başvuru https://dijital.cankaya.bel.tr/login
+OK vergi-adresleri 200 Vergi İşlemleri ve Hizmet Adresleri - Çankaya Bele https://www.cankaya.bel.tr/sayfalar/vergi-islemleri-ve-hizmet-adresler
+OK haberler 200 Haberler - Çankaya Belediyesi https://www.cankaya.bel.tr/haberler
+OK haber-detay 200 Çankaya’da Aralık Ayı Sanatla Dolu Geçecek - Çanka https://www.cankaya.bel.tr/haberler/cankayada-aralik-ayi-sanatla-dolu-
+OK duyurular-ihale 200 İhaleler - Çankaya Belediyesi https://www.cankaya.bel.tr/ihaleler
+OK askidaki-planlar 200 Askıdaki Planlar - Çankaya Belediyesi https://www.cankaya.bel.tr/arsivler/askidaki-planlar
+OK meclis-kararlari 200 Meclis Kararları - Çankaya Belediyesi https://www.cankaya.bel.tr/arsivler/meclis-kararlari
+OK eczane 200 Çankaya Nöbetçi Eczaneler - Ankara | Güncel Liste  https://www.cankaya.bel.tr/nobetci-eczaneler
+OK etkinlikler 200 Çankaya Kültür Sanat Etkinlikleri (Ankara Etkinlik https://www.cankaya.bel.tr/kultur-sanat
+OK projeler 200 Projelerimiz - Çankaya Belediyesi https://www.cankaya.bel.tr/projeler
+OK projeler-devam 200 Projelerimiz - Çankaya Belediyesi https://www.cankaya.bel.tr/projeler?category=3
+OK proje-detay 200 E-İmar Uygulaması - Çankaya Belediyesi https://www.cankaya.bel.tr/projeler/e-imar-uygulamasi
+OK proje-saglik-kart 200 Sağlık Kart - Çankaya Belediyesi https://www.cankaya.bel.tr/projeler/saglik-kart
+OK rehber 200 Rehber - Çankaya Belediyesi https://www.cankaya.bel.tr/rehber
+OK rehber-gunduz 200 Gündüz Bakımevleri - Gündüz Bakımevleri - Çankaya  https://www.cankaya.bel.tr/rehber/gunduz-bakimevleri
+OK kent-rehberi 200 Çankaya Belediyesi Kent Rehberi https://kentrehberi.cankaya.bel.tr/Harita
+OK hedef-kitle 200 Aile - Hedef Kitle - Çankaya Belediyesi https://www.cankaya.bel.tr/hedef-kitleler/aile
+OK iletisim 200 Çankaya Belediyesi https://www.cankaya.bel.tr/iletisim
+OK mobile_390 200 Çankaya Belediyesi https://www.cankaya.bel.tr/
+OK mobile_390_full 200 Çankaya Belediyesi https://www.cankaya.bel.tr/
+OK tablet_768 200 Çankaya Belediyesi https://www.cankaya.bel.tr/

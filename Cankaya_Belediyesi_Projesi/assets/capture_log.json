@@ -1,0 +1,320 @@
+[
+ [
+  "homepage",
+  200,
+  "Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/"
+ ],
+ [
+  "homepage_full",
+  200,
+  "Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/"
+ ],
+ [
+  "kurumsal",
+  200,
+  "Kurumsal - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/sayfalar/kategori/kurumsal"
+ ],
+ [
+  "tarihce",
+  200,
+  "Tarihçe - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/sayfalar/tarihce"
+ ],
+ [
+  "rakamlarla",
+  200,
+  "Rakamlarla Çankaya - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/sayfalar/rakamlarla-cankaya"
+ ],
+ [
+  "mudurlukler",
+  200,
+  "Müdürlükler | Kurumsal Kadro - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/kurumsal/mudurlukler"
+ ],
+ [
+  "baskan",
+  200,
+  "Başkanımız - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/baskan"
+ ],
+ [
+  "misyon",
+  200,
+  "Misyonumuz ve Vizyonumuz - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/sayfalar/misyonumuz-ve-vizyonumuz"
+ ],
+ [
+  "meclis",
+  200,
+  "Meclis Üyeleri | Kurumsal Kadro - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/kurumsal/meclis-uyeleri"
+ ],
+ [
+  "hizmetler",
+  200,
+  "Hizmet Konuları - Çankaya Belediyesi - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler"
+ ],
+ [
+  "hizmet-sosyal",
+  200,
+  "Sosyal Hizmetler - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/sosyal-hizmetler"
+ ],
+ [
+  "hizmet-saglik",
+  200,
+  "Sağlık - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/saglik"
+ ],
+ [
+  "hizmet-veteriner",
+  200,
+  "Sokak Hayvanları, Hayvan ve Veterinerlik - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/sokak-hayvanlari-hayvan-ve-veterinerlik"
+ ],
+ [
+  "hizmet-egitim",
+  200,
+  "Eğitim ve Kurslar - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/egitim-ve-kurslar"
+ ],
+ [
+  "hizmet-spor",
+  200,
+  "Spor ve Sağlık - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/spor-ve-saglik"
+ ],
+ [
+  "hizmet-vergi",
+  200,
+  "Vergi Ödemesi - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/vergi-odemesi"
+ ],
+ [
+  "hizmet-imar",
+  200,
+  "İmar: İnşaat ve Yapılaşma - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/imar-insaat-ve-yapilasma"
+ ],
+ [
+  "hizmet-zabita",
+  200,
+  "Zabıta: Pazar ve İşyeri Denetimi - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/zabita-pazar-ve-isyeri-denetimi"
+ ],
+ [
+  "hizmet-temizlik",
+  200,
+  "Sokak Temizliği; Kamu Alanları, Bakım ve Güvenliği - Hizmet Konuları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/kategoriler/sokak-temizligi-kamu-alanlari-bakim-ve-guvenligi"
+ ],
+ [
+  "basvuru-gunduz",
+  200,
+  "Gündüz Bakımevleri - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/gunduz-bakimevleri"
+ ],
+ [
+  "basvuru-evlilik",
+  200,
+  "Evlilik Başvurusu - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/evlilik-basvurusu"
+ ],
+ [
+  "basvuru-veteriner",
+  200,
+  "Veterinerlik İşlemleri - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/veterinerlik-islemleri"
+ ],
+ [
+  "basvuru-yol",
+  200,
+  "Yol Asfalt Kaldırım İşlemleri - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/yol-asfalt-kaldirim-islemleri"
+ ],
+ [
+  "basvuru-dijital-imar",
+  200,
+  "Dijital İmar İşlemleri - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hizmetler/dijital-imar-islemleri"
+ ],
+ [
+  "basvuru-portal",
+  null,
+  "Page.goto: net::ERR_CONNECTION_RESET at https://basvuru.cankaya.bel.tr/\nCall log",
+  "https://basvuru.cankaya.bel.tr/"
+ ],
+ [
+  "kariyer",
+  null,
+  "Page.goto: net::ERR_CONNECTION_RESET at https://kariyer.cankaya.bel.tr/\nCall log",
+  "https://kariyer.cankaya.bel.tr/"
+ ],
+ [
+  "e-belediye",
+  200,
+  "Ana Sayfa - Çankaya Belediyesi",
+  "https://ebelediye.cankaya.bel.tr/"
+ ],
+ [
+  "e-belediye-sicil",
+  200,
+  "Sicil Ara - Çankaya Belediyesi",
+  "https://ebelediye.cankaya.bel.tr/Sicil/SicilAra/"
+ ],
+ [
+  "e-belediye-beyan",
+  200,
+  "Giriş - Çankaya Belediyesi",
+  "https://ebelediye.cankaya.bel.tr/Giris/Index/?returnURL=/Beyan/GetirBeyanListesi"
+ ],
+ [
+  "e-belediye-maliyet",
+  200,
+  "Bina Birim Değerleri - Çankaya Belediyesi",
+  "https://ebelediye.cankaya.bel.tr/BinaBirimDegerleri/Index/"
+ ],
+ [
+  "e-belediye-vergi",
+  200,
+  "Giriş - Çankaya Belediyesi",
+  "https://ebelediye.cankaya.bel.tr/Giris/Index/?returnURL=/Borc/Index/"
+ ],
+ [
+  "imar-durumu",
+  200,
+  "ÇANKAYA BELEDİYESİ E-İmar",
+  "https://imardurumu.cankaya.bel.tr/"
+ ],
+ [
+  "dijital-cankaya",
+  200,
+  "Çankaya Belediyesi - Universe Online Başvuru",
+  "https://dijital.cankaya.bel.tr/login"
+ ],
+ [
+  "vergi-adresleri",
+  200,
+  "Vergi İşlemleri ve Hizmet Adresleri - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/sayfalar/vergi-islemleri-ve-hizmet-adresleri"
+ ],
+ [
+  "haberler",
+  200,
+  "Haberler - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/haberler"
+ ],
+ [
+  "haber-detay",
+  200,
+  "Çankaya’da Aralık Ayı Sanatla Dolu Geçecek - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/haberler/cankayada-aralik-ayi-sanatla-dolu-gececek"
+ ],
+ [
+  "duyurular-ihale",
+  200,
+  "İhaleler - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/ihaleler"
+ ],
+ [
+  "askidaki-planlar",
+  200,
+  "Askıdaki Planlar - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/arsivler/askidaki-planlar"
+ ],
+ [
+  "meclis-kararlari",
+  200,
+  "Meclis Kararları - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/arsivler/meclis-kararlari"
+ ],
+ [
+  "eczane",
+  200,
+  "Çankaya Nöbetçi Eczaneler - Ankara | Güncel Liste - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/nobetci-eczaneler"
+ ],
+ [
+  "etkinlikler",
+  200,
+  "Çankaya Kültür Sanat Etkinlikleri (Ankara Etkinlik Takvimi) - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/kultur-sanat"
+ ],
+ [
+  "projeler",
+  200,
+  "Projelerimiz - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/projeler"
+ ],
+ [
+  "projeler-devam",
+  200,
+  "Projelerimiz - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/projeler?category=3"
+ ],
+ [
+  "proje-detay",
+  200,
+  "E-İmar Uygulaması - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/projeler/e-imar-uygulamasi"
+ ],
+ [
+  "proje-saglik-kart",
+  200,
+  "Sağlık Kart - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/projeler/saglik-kart"
+ ],
+ [
+  "rehber",
+  200,
+  "Rehber - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/rehber"
+ ],
+ [
+  "rehber-gunduz",
+  200,
+  "Gündüz Bakımevleri - Gündüz Bakımevleri - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/rehber/gunduz-bakimevleri"
+ ],
+ [
+  "kent-rehberi",
+  200,
+  "Çankaya Belediyesi Kent Rehberi",
+  "https://kentrehberi.cankaya.bel.tr/Harita"
+ ],
+ [
+  "hedef-kitle",
+  200,
+  "Aile - Hedef Kitle - Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/hedef-kitleler/aile"
+ ],
+ [
+  "iletisim",
+  200,
+  "Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/iletisim"
+ ],
+ [
+  "mobile_390",
+  200,
+  "Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/"
+ ],
+ [
+  "mobile_390_full",
+  200,
+  "Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/"
+ ],
+ [
+  "tablet_768",
+  200,
+  "Çankaya Belediyesi",
+  "https://www.cankaya.bel.tr/"
+ ]
+]

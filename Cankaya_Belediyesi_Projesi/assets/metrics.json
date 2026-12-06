@@ -1,0 +1,110 @@
+{
+ "desktop": {
+  "lang": "tr",
+  "viewport": true,
+  "h1": 0,
+  "h2": 11,
+  "h3": 85,
+  "imgs": 84,
+  "noalt": 12,
+  "links": 357,
+  "landmarks": {
+   "header": 0,
+   "nav": 1,
+   "main": 1,
+   "footer": 1
+  },
+  "ariaLabels": 41,
+  "overflowX": false,
+  "scrollW": 1440,
+  "dcl": 2271.3000000000466,
+  "loadEnd": 4656.300000000047,
+  "fcp": 1976,
+  "skip": false,
+  "lazy": 71,
+  "webp": 64,
+  "canonical": false,
+  "desc": true,
+  "og": false,
+  "requests": 57,
+  "bytesKB": 6052,
+  "loadS": 4.66,
+  "consoleErrors": 2,
+  "errSample": [
+   "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+   "Loading the font 'data:application/font-woff;charset=utf-8;base64, d09GRgABAAAAAAZgABAAAAAADAAAAAAAA"
+  ]
+ },
+ "tablet": {
+  "lang": "tr",
+  "viewport": true,
+  "h1": 0,
+  "h2": 11,
+  "h3": 85,
+  "imgs": 84,
+  "noalt": 12,
+  "links": 357,
+  "landmarks": {
+   "header": 0,
+   "nav": 1,
+   "main": 1,
+   "footer": 1
+  },
+  "ariaLabels": 41,
+  "overflowX": false,
+  "scrollW": 768,
+  "dcl": 2887,
+  "loadEnd": 5044.400000000023,
+  "fcp": 2624,
+  "skip": false,
+  "lazy": 71,
+  "webp": 64,
+  "canonical": false,
+  "desc": true,
+  "og": false,
+  "requests": 57,
+  "bytesKB": 6052,
+  "loadS": 5.05,
+  "consoleErrors": 2,
+  "errSample": [
+   "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+   "Loading the font 'data:application/font-woff;charset=utf-8;base64, d09GRgABAAAAAAZgABAAAAAADAAAAAAAA"
+  ]
+ },
+ "mobile": {
+  "lang": "tr",
+  "viewport": true,
+  "h1": 0,
+  "h2": 11,
+  "h3": 85,
+  "imgs": 84,
+  "noalt": 12,
+  "links": 357,
+  "landmarks": {
+   "header": 0,
+   "nav": 1,
+   "main": 1,
+   "footer": 1
+  },
+  "ariaLabels": 41,
+  "overflowX": false,
+  "scrollW": 390,
+  "dcl": 2861.0999999999767,
+  "loadEnd": 4442.29999999993,
+  "fcp": 1756,
+  "skip": false,
+  "lazy": 71,
+  "webp": 64,
+  "canonical": false,
+  "desc": true,
+  "og": false,
+  "requests": 57,
+  "bytesKB": 6052,
+  "loadS": 4.45,
+  "consoleErrors": 2,
+  "errSample": [
+   "Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED",
+   "Loading the font 'data:application/font-woff;charset=utf-8;base64, d09GRgABAAAAAAZgABAAAAAADAAAAAAAA"
+  ]
+ }
+}
