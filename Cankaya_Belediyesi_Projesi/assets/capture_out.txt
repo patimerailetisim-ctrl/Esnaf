@@ -1,0 +1,5 @@
+OK homepage 200 Çankaya Belediyesi https://www.cankaya.bel.tr/
+OK homepage_full 200 Çankaya Belediyesi https://www.cankaya.bel.tr/
+OK kurumsal 200 Kurumsal - Çankaya Belediyesi https://www.cankaya.bel.tr/sayfalar/kategori/kurumsal
+OK tarihce 200 Tarihçe - Çankaya Belediyesi https://www.cankaya.bel.tr/sayfalar/tarihce
+OK rakamlarla 200 Rakamlarla Çankaya - Çankaya Belediyesi https://www.cankaya.bel.tr/sayfalar/rakamlarla-cankaya
