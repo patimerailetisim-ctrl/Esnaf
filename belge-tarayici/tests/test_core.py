@@ -9,8 +9,8 @@ import pytest
 
 from belge_tarayici import geometry as g
 from belge_tarayici.detection import detect_document
-from belge_tarayici.enhance import MODES, EnhanceSettings, enhance
-from synth import corner_error, make_background, make_page, make_photo
+from belge_tarayici.enhance import MODES, analyze, choose_plan, enhance
+from synth import corner_error, make_background, make_page, make_photo, make_qr_page
 
 # --- Geometri ---
 
@@ -100,6 +100,28 @@ def test_unusual_sizes_do_not_crash(shape):
         assert (quad >= 0).all() and (quad <= [shape[1], shape[0]]).all()
 
 
+@pytest.mark.parametrize("kind", ["dark", "wood", "light", "gray"])
+@pytest.mark.parametrize("light", ["even", "shadow", "dim"])
+def test_qr_code_is_never_taken_as_the_document(kind, light):
+    pages = [make_qr_page(180), make_qr_page(260, paper=(150, 205, 235)), make_qr_page(520, (240, 420)),
+             make_qr_page(box=True)]
+    for seed, page in enumerate(pages):
+        photo, truth = make_photo(kind, angle=-20 + 13 * seed, tilt=0.12, light=light, size=(1050, 1400),
+                                  seed=seed, page=page)
+        found = detect_document(photo)
+        assert found.found and corner_error(found.quad, truth) < 1.5, seed
+
+
+@pytest.mark.parametrize("paper", [(250, 250, 250), (150, 205, 235), (150, 90, 60)])
+def test_qr_code_with_page_edges_outside_the_frame_keeps_the_whole_image(paper):
+    """Kâğıt kenarı görünmüyorsa QR değil, bütün görsel seçilmeli."""
+    for size, position in ((260, (640, 120)), (520, (240, 420))):
+        photo, quad = make_photo(angle=8, tilt=0.05, size=(1050, 1400), page=make_qr_page(size, position, paper))
+        (x0, y0), (x1, y1) = quad.min(axis=0).astype(int) + 90, quad.max(axis=0).astype(int) - 90
+        found = detect_document(photo[y0:y1, x0:x1])
+        assert cv2.contourArea(found.quad) > 0.9 * (x1 - x0) * (y1 - y0)
+
+
 # --- İyileştirme ---
 
 
@@ -112,7 +134,7 @@ def flat_page(light, noise=4.0):
 @pytest.mark.parametrize("light", ["even", "gradient", "dim", "shadow"])
 @pytest.mark.parametrize("mode", ["bw", "gray", "color"])
 def test_paper_becomes_white_and_ink_stays_dark(mode, light):
-    result = enhance(flat_page(light), EnhanceSettings(mode=mode))
+    result = enhance(flat_page(light), mode)
     gray = result if result.ndim == 2 else cv2.cvtColor(result, cv2.COLOR_BGR2GRAY)
     h, w = gray.shape
     paper = gray[int(h * 0.02) : int(h * 0.05), int(w * 0.1) : int(w * 0.9)]
@@ -122,7 +144,7 @@ def test_paper_becomes_white_and_ink_stays_dark(mode, light):
 
 
 def test_bw_output_is_strictly_two_level_and_matches_the_page():
-    result = enhance(flat_page("shadow"), EnhanceSettings(mode="bw"))
+    result = enhance(flat_page("shadow"), "bw")
     assert set(np.unique(result)) == {0, 255}
     truth = cv2.resize(cv2.cvtColor(make_page(), cv2.COLOR_BGR2GRAY), result.shape[::-1]) < 128
     found = result == 0
@@ -135,7 +157,7 @@ def test_large_dark_area_is_not_hollowed_out():
     page = make_page(table=False)
     page[950:1250, 100:600] = 35
     for mode in ("bw", "gray", "color"):
-        result = enhance(page, EnhanceSettings(mode=mode))
+        result = enhance(page, mode)
         k = result.shape[0] / page.shape[0]
         assert result[int(970 * k) : int(1230 * k), int(120 * k) : int(580 * k)].mean() < 70, mode
 
@@ -147,38 +169,71 @@ def test_edge_cleaning_removes_table_strip_but_keeps_content():
     page[700:703, 500:] = 20  # sağ kenara dayanan tablo çizgisi
     page[300:600, 800:] = 70  # sağ kenara dayanan fotoğraf
     for mode in ("gray", "color"):
-        clean = enhance(page, EnhanceSettings(mode=mode, sharpness=0))
-        kept = enhance(page, EnhanceSettings(mode=mode, sharpness=0, clean_edges=False))
+        clean = enhance(page, mode)
         assert clean[50:1350, :16].min() > 250 and clean[-12:, 50:].min() > 250
-        assert kept[50:1350, 2:14].mean() < 170
         assert clean[701, 985:995].max() < 110
         assert clean[350:550, 850:995].mean() < 120
-        assert np.abs(clean[100:680, 100:780].astype(int) - kept[100:680, 100:780]).max() == 0
 
 
-def test_denoise_reduces_noise_but_keeps_text():
-    page = flat_page("even", noise=14)
-    region = lambda i: i[30:80, 200:600].astype(float)  # noqa: E731
-    stds, inks = [], []
-    for level in (0, 1, 2):
-        out = enhance(page, EnhanceSettings(mode="original", denoise=level, sharpness=0))
-        stds.append(region(out).std())
-        inks.append(np.percentile(out[90:200, 100:600], 2))
-    assert stds[0] > stds[1] * 1.3 and stds[1] > stds[2] * 1.2
-    assert max(inks) < 90
+def test_measurements_react_to_the_document():
+    clean, noisy = analyze(flat_page("even", 1)), analyze(flat_page("even", 14))
+    assert noisy.noise > 3 * clean.noise
+    assert analyze(flat_page("gradient")).shading > clean.shading + 0.2
+    blurred = analyze(cv2.GaussianBlur(flat_page("even", 1), (0, 0), 3))
+    assert blurred.acuity < 0.75 * clean.acuity
+    faint = analyze(cv2.addWeighted(flat_page("even", 1), 0.35, np.full_like(flat_page("even", 1), 250), 0.65, 0))
+    assert faint.ink < 0.6 * clean.ink
 
 
-@pytest.mark.parametrize("mode", list(MODES))
-def test_every_slider_works_in_the_expected_direction(mode):
-    page = flat_page("even")
-    page = cv2.convertScaleAbs(page, alpha=0.6, beta=60)  # soluk yazı
-    dark = enhance(page, EnhanceSettings(mode=mode, brightness=-70)).mean()
-    light = enhance(page, EnhanceSettings(mode=mode, brightness=70)).mean()
-    assert light > dark
-    for key, low, high in (("contrast", -80, 80), ("sharpness", 0, 100)):
-        a = enhance(page, EnhanceSettings(mode=mode, **{key: low}))
-        b = enhance(page, EnhanceSettings(mode=mode, **{key: high}))
-        assert not np.array_equal(a, b), key
+def test_each_condition_gets_its_own_plan():
+    page = flat_page("even", 1)
+    clean = choose_plan(analyze(page))
+    noisy = choose_plan(analyze(flat_page("even", 14)))
+    blurred = choose_plan(analyze(cv2.GaussianBlur(page, (0, 0), 3)))
+    faint = choose_plan(analyze(cv2.addWeighted(page, 0.35, np.full_like(page, 250), 0.65, 0)))
+    assert clean.denoise == 0 and noisy.denoise > 5
+    assert noisy.sharpen <= clean.sharpen * 1.1 < blurred.sharpen
+    assert faint.clahe > 0 and faint.sensitivity < clean.sensitivity
+
+
+@pytest.mark.parametrize("ink", [40, 120, 185])
+def test_small_text_and_dots_survive_in_bw(ink):
+    page = np.full((900, 900, 3), 248, np.uint8)
+    for row in range(12):
+        cv2.putText(page, "kucuk yazi ii;:,. 1234567890", (40, 60 + row * 60), cv2.FONT_HERSHEY_SIMPLEX, 0.45,
+                    (ink,) * 3, 1, cv2.LINE_AA)
+    dots = [(700 + 30 * i, 800) for i in range(5)]
+    for x, y in dots:
+        cv2.circle(page, (x, y), 2, (ink,) * 3, -1, cv2.LINE_AA)
+    page = np.clip(page + np.random.default_rng(0).normal(0, 2, page.shape), 0, 255).astype(np.uint8)
+    result = enhance(page, "bw")
+    k = result.shape[0] / 900
+    truth = cv2.resize(page[:, :, 0], result.shape[::-1], interpolation=cv2.INTER_CUBIC) < (248 + ink) / 2
+    assert (truth & (result == 0)).sum() / truth.sum() > 0.9
+    for x, y in dots:
+        assert result[int((y - 4) * k) : int((y + 4) * k), int((x - 4) * k) : int((x + 4) * k)].min() == 0
+
+
+def test_inner_gray_box_is_not_bleached():
+    page = np.full((800, 600, 3), 210, np.uint8)
+    page[250:550, 150:450] = 100
+    result = enhance(page, "gray")
+    assert result[300:500, 200:400].mean() < 140 and result[50:200].min() > 245
+
+
+def test_sharpening_leaves_no_halo():
+    page = np.full((400, 400, 3), 200, np.uint8)
+    page[100:300, 100:300] = 90
+    result = cv2.cvtColor(enhance(cv2.GaussianBlur(page, (0, 0), 1.5), "gray"), cv2.COLOR_GRAY2BGR)[:, :, 0]
+    inside, ring = result[180:220, 180:220].mean(), result[104:296, 104:108]
+    assert abs(float(ring.min()) - inside) < 12  # iç kenarda koyu hâle yok
+
+
+def test_color_mode_keeps_natural_colors():
+    page = make_page()
+    page[950:1200, 100:600] = (180, 120, 60)
+    result = enhance(page, "color")[1000:1150, 150:550].reshape(-1, 3).mean(axis=0)
+    assert np.allclose(result, (180, 120, 60), atol=14)
 
 
 def test_enhance_never_modifies_its_input_and_handles_tiny_or_blank_pages():
@@ -186,5 +241,6 @@ def test_enhance_never_modifies_its_input_and_handles_tiny_or_blank_pages():
              np.full((1, 1, 3), 128, np.uint8)]
     for page, mode in itertools.product(pages, MODES):
         before = page.copy()
-        enhance(page, EnhanceSettings(mode=mode, denoise=2, sharpness=100, brightness=10))
+        enhance(page, mode)
         assert np.array_equal(page, before)
+    assert enhance(np.full((500, 400, 3), 180, np.uint8), "bw").min() == 255  # boş kâğıt bembeyaz

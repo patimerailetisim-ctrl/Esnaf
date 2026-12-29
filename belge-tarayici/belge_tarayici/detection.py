@@ -19,6 +19,8 @@ WORK_SIZE = 720
 REFINE_SIZE = 2400
 MIN_AREA_FRACTION = 0.04
 MIN_CONFIDENCE = 0.5
+SMALL_AREA_CONFIDENCE = 0.7
+RETRY_CONFIDENCE = 0.6
 BORDER_PX = 5.0  # çalışma çözünürlüğünde "görselin kenarına dayanmış" sınırı
 
 
@@ -37,31 +39,50 @@ def detect_document(image: np.ndarray) -> Detection:
         return fallback
 
     small = _resize_to(image, WORK_SIZE)
-    sh, sw = small.shape[:2]
-    lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB)
-    smooth = cv2.GaussianBlur(lab, (0, 0), 1.2)
-    edges = _edge_map(lab)
-
-    candidates = _contour_candidates(edges) + _region_candidates(lab)
-    batches = [_line_candidates(edges, sw, sh)]
-    if candidates:
-        batches.append(np.asarray(candidates, np.float32))
-    quads = _filter_quads(np.concatenate(batches), sw, sh)
-    if len(quads) == 0:
+    lab = _erase_qr_codes(cv2.cvtColor(small, cv2.COLOR_BGR2LAB))
+    quad, confidence = _best_quad(lab)
+    if confidence < RETRY_CONFIDENCE:
+        # Kenar zayıfsa ikinci yöntem: yerel kontrastı (CLAHE) artırıp yeniden ara.
+        boosted = lab.copy()
+        boosted[:, :, 0] = cv2.createCLAHE(3.0, (4, 4)).apply(lab[:, :, 0])
+        second, boosted_score = _best_quad(boosted)
+        if second is not None:
+            # CLAHE masa dokusunu da güçlendirir; aday özgün görselde de kanıt ister.
+            original_score = float(_score_quads(second[None], cv2.GaussianBlur(lab, (0, 0), 1.2))[0])
+            second_confidence = 0.35 * boosted_score + 0.55 * original_score
+            if second_confidence > confidence:
+                quad, confidence = second, second_confidence
+    if quad is None:
         return fallback
 
-    scores = _score_quads(quads, smooth)
-    best = int(np.argmax(scores))
-    confidence = min(1.0, float(scores[best]))
-    if confidence < MIN_CONFIDENCE:
+    sh, sw = small.shape[:2]
+    # Küçük alan ancak kenarları çok belirginse belgedir; yoksa logo veya kutudur.
+    share = cv2.contourArea(quad) / (sw * sh)
+    required = float(np.interp(share, [0.05, 0.15], [SMALL_AREA_CONFIDENCE, MIN_CONFIDENCE]))
+    if confidence < required:
         return Detection(fallback.quad, confidence, False)
 
-    scale = np.array([w / sw, h / sh], np.float32)
-    quad = _refine(image, quads[best] * scale)
-    quad = np.clip(quad, 0, [w, h]).astype(np.float32)
-    if not is_valid_quad(quad):
+    refined = _refine(image, quad * np.array([w / sw, h / sh], np.float32))
+    refined = np.clip(refined, 0, [w, h]).astype(np.float32)
+    if not is_valid_quad(refined):
         return fallback
-    return Detection(quad, confidence, True)
+    return Detection(refined, confidence, True)
+
+
+def _best_quad(lab: np.ndarray) -> tuple[np.ndarray | None, float]:
+    """Bütün yöntemlerin adaylarını toplar, en yüksek puanlıyı seçer."""
+    h, w = lab.shape[:2]
+    edges = _edge_map(lab)
+    batches = [_line_candidates(edges, w, h)]
+    candidates = _contour_candidates(edges) + _region_candidates(lab)
+    if candidates:
+        batches.append(np.asarray(candidates, np.float32))
+    quads = _filter_quads(np.concatenate(batches), w, h)
+    if len(quads) == 0:
+        return None, 0.0
+    scores = _score_quads(quads, cv2.GaussianBlur(lab, (0, 0), 1.2))
+    best = int(np.argmax(scores))
+    return quads[best].astype(np.float32), min(1.0, float(scores[best]))
 
 
 # --- Ön işleme ------------------------------------------------------------
@@ -74,6 +95,45 @@ def _resize_to(image: np.ndarray, long_side: int) -> np.ndarray:
         return image
     size = (max(1, round(w * scale)), max(1, round(h * scale)))
     return cv2.resize(image, size, interpolation=cv2.INTER_AREA)
+
+
+def _erase_qr_codes(lab: np.ndarray) -> np.ndarray:
+    """QR kodlarını çevrelerindeki kâğıt rengiyle kapatır.
+
+    QR kodu güçlü kenarlı kusursuz bir karedir; silinmezse belge sınırı
+    adayları arasında gerçek kâğıt kenarıyla yarışır.
+    """
+    gray = lab[:, :, 0]
+    corners = None
+    for attempt in (gray, cv2.createCLAHE(2.0, (8, 8)).apply(gray), cv2.GaussianBlur(gray, (0, 0), 1.5)):
+        try:
+            found, corners = cv2.QRCodeDetector().detectMulti(attempt)
+        except cv2.error:
+            found = False
+        if found and corners is not None:
+            break
+    else:
+        return lab
+    lab = lab.copy()
+    for quad in corners.reshape(-1, 4, 2):
+        area = cv2.contourArea(quad.astype(np.float32))
+        if not np.isfinite(quad).all() or not 100 < area < 0.7 * gray.size:
+            continue
+        center = quad.mean(axis=0)
+        inner, outer = np.zeros_like(gray), np.zeros_like(gray)
+        # Kod + beyaz sessiz bölge kapatılır; renk hemen dışındaki halkadan alınır.
+        cv2.fillConvexPoly(inner, np.int32(center + (quad - center) * 1.32), 255)
+        cv2.fillConvexPoly(outer, np.int32(center + (quad - center) * 1.55), 255)
+        ring = lab[(outer > 0) & (inner == 0)]
+        if len(ring) < 20:
+            continue
+        paper = np.median(ring[ring[:, 0] >= np.median(ring[:, 0])], axis=0)
+        # Kod sayfa kenarındaysa gerçek kenarı silme: masa rengindeki yere dokunma.
+        core = np.zeros_like(gray)
+        cv2.fillConvexPoly(core, np.int32(center + (quad - center) * 1.06), 255)
+        whitish = np.linalg.norm(lab.astype(np.float32) - paper, axis=2) < 45
+        lab[(core > 0) | ((inner > 0) & (whitish | (lab[:, :, 0] > paper[0])))] = paper
+    return lab
 
 
 def _edge_map(lab: np.ndarray) -> np.ndarray:
@@ -309,6 +369,9 @@ def _score_chunk(quads: np.ndarray, lab: np.ndarray, samples: int = 36) -> np.nd
     weights = np.float32([1.0, 1.4, 1.4])
     delta = np.linalg.norm((inside - outside) * weights, axis=-1)
     contrast = np.clip(np.median(delta, axis=2) / 22.0, 0, 1)
+    # Kâğıt kenarı birkaç pikselde değişir; gölge sınırı aynı farka yavaşça ulaşır.
+    sharpness = np.median(steps / np.maximum(delta, 8.0), axis=2)
+    contrast *= np.clip((sharpness - 0.15) / 0.3, 0, 1)
     side = support * (0.2 + 0.8 * contrast)
 
     # Görsel sınırına dayanan kenar ölçülemez: ne ödül ne ağır ceza.

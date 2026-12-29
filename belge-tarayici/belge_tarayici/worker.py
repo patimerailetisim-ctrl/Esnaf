@@ -6,72 +6,51 @@ geri çağrılar Tk ana döngüsünde çalışır.
 
 from __future__ import annotations
 
-import logging
 import queue
-import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
-log = logging.getLogger(__name__)
 POLL_MS = 25
 
 
-class Job:
-    """Çalışan işin iptal ve ilerleme kolu."""
-
-    def __init__(self, post: Callable):
-        self._post = post
-        self._cancel = threading.Event()
-
-    def cancel(self) -> None:
-        self._cancel.set()
-
-    def is_cancelled(self) -> bool:
-        return self._cancel.is_set()
-
-    def report(self, callback: Callable, *args) -> None:
-        """İş parçacığından arayüze güvenli ara bildirim."""
-        self._post(callback, args)
-
-
 class Worker:
+    """Aynı anda tek iş çalıştırır; ``busy`` iken yeni iş kabul etmez."""
+
     def __init__(self, widget):
         self._widget = widget
         self._queue: queue.SimpleQueue = queue.SimpleQueue()
-        # Önizleme ayrı hatta: uzun bir PDF kaydı düzenlemeyi bekletmez.
-        self._pools = {
-            "batch": ThreadPoolExecutor(1, "batch"),
-            "preview": ThreadPoolExecutor(1, "preview"),
-        }
-        self._jobs: set[Job] = set()
+        self._pool = ThreadPoolExecutor(1, "tarama")
         self._closed = False
+        self.busy = False
         self._after_id = widget.after(POLL_MS, self._poll)
 
-    def submit(self, task: Callable[[Job], object], done: Callable, failed: Callable, lane: str = "batch") -> Job:
-        """``task(job)`` sonucunu ``done``, istisnasını ``failed`` geri çağrısına verir."""
-        job = Job(lambda callback, args: self._queue.put((callback, args)))
-        self._jobs.add(job)
+    def run(self, task: Callable[[], object], done: Callable, failed: Callable) -> None:
+        if self.busy:
+            raise RuntimeError("Önceki iş sürüyor.")
+        self.busy = True
 
-        def run():
+        def work():
             try:
-                result = task(job)
+                result = task()
             except BaseException as exc:  # iş parçacığında hiçbir hata kaybolmasın
-                log.debug("Arka plan işi başarısız", exc_info=True)
-                self._queue.put((self._finish, (job, failed, exc)))
+                self._queue.put((self._finish, (failed, exc)))
             else:
-                self._queue.put((self._finish, (job, done, result)))
+                self._queue.put((self._finish, (done, result)))
 
-        self._pools[lane].submit(run)
-        return job
+        self._pool.submit(work)
 
-    def _finish(self, job: Job, callback: Callable, value) -> None:
-        self._jobs.discard(job)
+    def report(self, callback: Callable, *args) -> None:
+        """İş parçacığından arayüze güvenli ara bildirim."""
+        self._queue.put((callback, args))
+
+    def _finish(self, callback: Callable, value) -> None:
+        self.busy = False
         callback(value)
 
     def _poll(self) -> None:
         if self._closed:
             return
-        # Bir geri çağrı iletişim kutusu açıp iç döngü başlatsa da yoklama sürsün.
+        # Geri çağrı iletişim kutusu açıp iç döngü başlatsa da yoklama sürsün.
         self._after_id = self._widget.after(POLL_MS, self._poll)
         while not self._closed:
             try:
@@ -81,10 +60,6 @@ class Worker:
             callback(*args)
 
     def close(self) -> None:
-        """Bekleyen işleri iptal eder ve çalışanın bitmesini bekler."""
         self._closed = True
         self._widget.after_cancel(self._after_id)
-        for job in self._jobs:
-            job.cancel()
-        for pool in self._pools.values():
-            pool.shutdown(wait=True, cancel_futures=True)
+        self._pool.shutdown(wait=True, cancel_futures=True)

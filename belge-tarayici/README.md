@@ -24,7 +24,6 @@ python3 -m venv .venv
 ```
 
 Debian/Ubuntu'da Tkinter ayrı pakettir: `sudo apt install python3-tk`.
-Fotoğraflar komutla da açılabilir: `python scanner.py a.jpg b.jpg`
 
 | Kütüphane | Sürüm | Görevi |
 |---|---|---|
@@ -33,56 +32,60 @@ Fotoğraflar komutla da açılabilir: `python scanner.py a.jpg b.jpg`
 | Pillow | 10.0+ | dosya okuma/yazma, ekranda gösterme |
 | pillow-heif | isteğe bağlı | iPhone HEIC fotoğrafları |
 
+Windows'ta `py` tanınmıyorsa Python kurulu değildir; python.org'dan kurup
+**Add python.exe to PATH** kutusunu işaretleyin.
+
 ## Kullanım
 
-1. **Görsel Ekle** ile bir veya birden çok fotoğraf seçin. Her fotoğraf bir sayfa
-   olur, köşeleri otomatik bulunur. `!` işaretli sayfada köşe bulunamamıştır.
-2. Gerekirse köşeleri sürükleyin (büyüteç yardımcı olur) veya bir köşeyi seçip ok
-   tuşlarıyla 1 piksel, Shift ile 10 piksel oynatın.
-3. **Enter** ile sonucu görün; sağdan modu ve görüntü ayarlarını seçin.
-4. **PDF Kaydet** bütün sayfaları listedeki sırayla yazar.
+Arayüz özgün uygulamayla aynıdır.
 
-Hiçbir düzenleme kalıcı değildir: istediğiniz sayfaya dönüp köşesini, modunu
-veya ayarını yeniden değiştirebilirsiniz.
+1. **📁 Seç** ile fotoğrafı açın.
+2. **⚙️ Otomatik Tara** (Enter) köşeleri bulur ve sonucu gösterir. Belge kenarından
+   emin olamazsa sonuç üretmez, köşeleri elle ayarlamanız için fotoğrafı gösterir.
+3. Sonuç yanlış kırpılmışsa **📐 Manuel Perspektif**'e basın: fotoğraf ve dört mavi
+   köşe açılır. Köşeleri sürükleyin, aynı düğmeye yeniden basıp uygulayın.
+4. **S/B, Gri, Renk** arasında geçince ekrandaki sonuç yeni modda üretilir.
+5. Çok sayfa için her sonuçta **➕ Sayfa Ekle**, en sonda **📄 PDF** (Ctrl+S).
+   Hafızada sayfa varsa PDF'e yalnızca eklenen sayfalar yazılır.
 
-| Kısayol | İşlem | Kısayol | İşlem |
-|---|---|---|---|
-| Ctrl+O | Görsel ekle | Ctrl+S | PDF kaydet |
-| Enter | Köşeleri uygula, sonucu göster | Ctrl+E | Sayfayı görsel kaydet |
-| Ctrl+D | Köşeleri yeniden bul | Boşluk | Köşeler ↔ Sonuç |
-| Ctrl+R / Ctrl+Shift+R | Sağa / sola döndür | Page Up / Down | Sayfa değiştir |
-| Ctrl+↑ / ↓ | Sayfayı taşı | Delete | Sayfayı sil |
-| Tekerlek, Ctrl + / − | Yakınlaştır | Ctrl+0, çift tık | Sığdır |
-| Boş alanı veya sağ tuşla sürükle | Kaydır | Esc | Süren işlemi iptal et |
+Fare tekerleği yakınlaştırır; yakınken boş alanı sürükleyerek görsel kaydırılır.
 
-**Modlar:** *S/B* yalnız metin için en küçük ve en keskin sonuç; *Gri*; *Renkli*
-gölgeyi siler ve kâğıdı beyazlatır; *Orijinal* yalnızca perspektifi düzeltir
-(renkli kâğıt ve fotoğraf için). S/B modunda Parlaklık çizgileri inceltir,
-Kontrast daha soluk yazıları yakalar.
+## Belgeye göre uyarlanan işleme
+
+Her sayfada gürültü, gölge, yazı kalınlığı, mürekkep koyuluğu ve netlik ölçülür
+(`enhance.py`, `analyze`), ayarlar bunlara göre seçilir (`choose_plan`):
+
+| Durum | Uygulanan |
+|---|---|
+| Gölge, düzensiz ışık | Kâğıt rengi haritası çıkarılıp ışık eşitlenir |
+| Soluk yazı | Yalnızca yazıya CLAHE, daha duyarlı eşik |
+| Gürültü | Kenar koruyan yumuşatma, daha az keskinleştirme, toz temizliği |
+| Bulanıklık | Daha güçlü, hâle bırakmayan unsharp mask |
+| Küçük yazı | S/B modda eşiklemeden önce büyütme |
+| Temiz sayfa | Gereksiz işlem yapılmaz |
 
 ## Bilinen sınırlar
 
-- Bir köşesi fotoğrafın **dışında** kalan belgede otomatik algılama çoğunlukla
-  yanılır; köşeleri elle ayarlayın.
-- Belge ile zemin aynı renkteyse köşeler bulunamayabilir; uygulama bunu `!` ile
-  bildirir ve bütün görseli seçer.
-- Kıvrılmış veya kitap sırtı gibi bombeli sayfalar düzleştirilmez.
+- Belgenin bir köşesi fotoğrafın dışındaysa otomatik kırpma tam olmaz; köşeleri
+  elle ayarlayın. Hiçbir kenar görünmüyorsa bütün fotoğraf kullanılır.
+- Beyaz kâğıt beyaz masadaysa, özellikle gölge de varsa, köşeler yanlış
+  bulunabilir veya bulunamayabilir.
+- Kırışık ve bombeli sayfalar düzleştirilmez; derin kırışık iz bırakabilir.
 - Metin tanıma (OCR) yoktur; PDF içindeki yazı aranamaz.
-- Oturum kaydedilmez; kapatmadan önce PDF alın.
 
 ## Proje yapısı
 
 ```
 scanner.py                   başlatıcı
 belge_tarayici/
+  app.py                     pencere (özgün arayüz)
+  detection.py               belge köşelerini bulma, QR kodunu eleme
   geometry.py                köşe sırası, gerçek en-boy oranı, perspektif
-  detection.py               belge köşelerini bulma
-  enhance.py                 modlar, gölge ve kenar temizleme, S/B eşikleme
+  enhance.py                 belgeyi ölçme ve uyarlanan görüntü işleme
   imaging.py                 dosya okuma, güvenli yazma
-  document.py                sayfa ve belge modeli
+  document.py                fotoğraf ve sayfa modeli
   pdf.py                     PDF yazıcı
   worker.py                  arka plan işleri
-  ui/                        pencere, görüntüleyici, paneller, tema
 tests/                       otomatik testler
 ```
 
@@ -97,11 +100,11 @@ python -m pytest
 
 | Sorun | Sonuç | Çözüm |
 |---|---|---|
-| Tarama sonrası köşeler, özgün fotoğraf yerine **sonuç görselinin** üstüne çiziliyordu | Elle düzeltme yanlış yeri kırpıyordu | Köşeler ve Sonuç ayrı görünümler |
+| Tarama sonrası köşeler, özgün fotoğraf yerine **sonuç görselinin** üstüne çiziliyordu | Elle düzeltme yanlış yeri kırpıyordu | Köşeler yalnızca özgün fotoğraf üzerinde düzenlenir |
 | PDF'e BGR veri RGB gibi yazılıyordu | Renkli PDF'te kırmızı ile mavi yer değiştiriyordu | Renk dönüşümü ve testi |
-| PDF, JPEG kalite 75 ve 100 dpi ile yazılıyordu | Kalite kaybı, dev sayfa boyutu | A4/A5/Letter, kalite seçimi, S/B kayıpsız |
-| PDF kaydedince sayfalar siliniyordu | İkinci kez kaydetmek veya düzeltmek olanaksızdı | Sayfalar kalır |
+| PDF, JPEG kalite 75 ve 100 dpi ile yazılıyordu | Kalite kaybı, dev sayfa boyutu | A4 sayfa, tam çözünürlük, S/B kayıpsız |
 | `cv2.imread` / `imwrite` Windows'ta Türkçe yol açamaz; sonuç denetlenmiyordu | Dosya yazılmadan "kaydedildi" denebiliyordu | Pillow ile okuma/yazma, atomik kayıt, gerçek hata iletisi |
+| QR kodu, kusursuz bir kare olduğu için belge sınırıyla yarışıyordu | Sayfa yerine QR kodu taranıyordu | QR kodu tanınıp aramadan önce kapatılır; küçük alanlardan daha güçlü kanıt istenir |
 | Köşe algılama tek konturun tam 4 noktalı olmasına bağlıydı; 1000 piksellik alan yeterliydi | Harf veya tablo belge sanılıyordu | Üç yöntem, ortak puanlama, hassaslaştırma |
 | Köşe sıralama x+y / x−y ile yapılıyordu | 45° civarında aynı köşe iki kez seçiliyordu | Açıya göre sıralama |
 | Belge bulunamayınca %10 içeriden kırpılıyordu | İçerik kesiliyordu | Bütün görsel seçilir, kullanıcı uyarılır |
@@ -109,6 +112,6 @@ python -m pytest
 | Eşikleme 11 piksellik sabit pencereyle yapılıyordu | Kalın harf ve koyu alanların içi boşalıyordu | Aydınlatma eşitleme ve Sauvola |
 | En-boy oranı kenar uzunluğundan alınıyordu | Açılı çekimde sayfa basık çıkıyordu | Oran perspektiften hesaplanır |
 | Yeni görsel yüklenince eski sonuç temizlenmiyordu | "Sayfa Ekle" ve kaydet eski sayfayı kullanıyordu | Sonuç sayfaya ve ayarlarına bağlı |
-| Bütün işlemler arayüz iş parçacığındaydı | Pencere donuyordu | Arka plan işleri, ilerleme, iptal |
-| Yakınlaştırma merkeze doğruydu, kaydırma yoktu, Linux tekerleği çalışmıyordu | Yakınken köşeye ulaşılamıyordu | İmlece yakınlaştırma, kaydırma, büyüteç |
+| Bütün işlemler arayüz iş parçacığındaydı | Pencere donuyordu | Arka plan işleri |
+| Yakınlaştırma merkeze doğruydu, kaydırma yoktu, Linux tekerleği çalışmıyordu | Yakınken köşeye ulaşılamıyordu | İmlece yakınlaştırma, sürükleyerek kaydırma |
 | Pencere boyutu değişince görsel yenilenmiyordu | Tutamaçlar kayıyordu | Tek koordinat dönüşümü, otomatik sığdırma |

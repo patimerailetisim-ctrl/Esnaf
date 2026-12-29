@@ -8,8 +8,7 @@ import pytest
 from PIL import Image
 
 from belge_tarayici import pdf
-from belge_tarayici.document import Document, Page, source_cache
-from belge_tarayici.enhance import EnhanceSettings
+from belge_tarayici.document import Photo, StoredPage
 from belge_tarayici.imaging import ImageReadError, atomic_output, decode_image, read_file, write_image
 from synth import corner_error, make_page, make_photo
 
@@ -80,79 +79,36 @@ def test_failed_write_keeps_the_existing_file(tmp_path):
 # --- Sayfa modeli ---
 
 
-@pytest.fixture
-def page():
-    photo, truth = make_photo(size=(750, 1000), noise=2)
-    page = Page.from_bytes("a.png", encoded(photo, "PNG"), EnhanceSettings())
-    page.truth = truth
-    return page
-
-
-def test_rotation_keeps_the_document_selected(page):
-    assert corner_error(page.quad, page.truth) < 1
-    upright = page.render().astype(int)
-    page.rotate(1)
-    assert (page.width, page.height) == (1000, 750)
-    sideways = np.rot90(page.render(), 1).astype(int)
-    assert abs(sideways.shape[0] - upright.shape[0]) <= 1
-    h, w = np.minimum(sideways.shape[:2], upright.shape[:2])
-    a, b = sideways[:h, :w], upright[:h, :w]
-    assert np.corrcoef(a.ravel(), b.ravel())[0, 1] > 0.9
-    page.rotate(3)
-    assert page.turns == 0 and corner_error(page.quad, page.truth) < 1
-
-
-def test_source_is_rebuilt_identically_after_cache_eviction(page):
-    page.rotate(1)
-    first = page.source().copy()
-    source_cache.clear()
-    assert np.array_equal(page.source(), first)
-
-
-def test_source_cache_is_bounded():
-    source_cache.clear()
-    for i in range(8):
-        Page.from_bytes("x", encoded(make_page(100, 140), quality=90 - i), EnhanceSettings())
-    assert len(source_cache) <= 3
-
-
-def test_snapshot_and_duplicate_are_independent(page):
-    snapshot, copy = page.snapshot(), page.duplicate()
-    before = page.quad.copy()
-    page.quad[0] += 50
-    assert np.array_equal(snapshot.quad, before) and np.array_equal(copy.quad, before)
-    assert snapshot.id == page.id and copy.id != page.id
-
-
-def make_document(count=4):
-    document = Document()
-    for i in range(count):
-        document.add(Page(str(i), b"", 10, 10, np.zeros((4, 2)), EnhanceSettings()))
-    return document
-
-
-def names(document):
-    return "".join(page.name for page in document.pages)
-
-
-def test_page_order_operations_keep_the_selection():
-    d = make_document()
-    assert d.current.name == "0"
-    d.move(0, 3)
-    assert names(d) == "1230" and d.current.name == "0"
-    d.move(1, 0)
-    assert names(d) == "2130" and d.current.name == "0"
-    d.select(1)
-    d.remove(0)
-    assert names(d) == "130" and d.current.name == "1"
-    d.select(2)
-    d.remove(2)
-    assert names(d) == "13" and d.current.name == "3"
-    d.duplicate(0)
-    assert names(d) == "113" and d.current_index == 1
+def test_rotation_carries_corners_with_the_image():
+    image, truth = make_photo(size=(750, 1000), noise=2)
+    photo = Photo(image)
+    quad, found = photo.detect()
+    assert found and photo.set_quad(quad) and corner_error(photo.quad, truth) < 1
+    upright = photo.render(photo.quad, "gray").astype(int)
+    photo.rotate()
+    assert photo.size == (1000, 750)
+    sideways = np.rot90(photo.render(photo.quad, "gray"), 1).astype(int)
+    h, w = np.minimum(sideways.shape, upright.shape)
+    assert np.corrcoef(sideways[:h, :w].ravel(), upright[:h, :w].ravel())[0, 1] > 0.9
     for _ in range(3):
-        d.remove(0)
-    assert d.current is None and d.current_index == -1
+        photo.rotate()
+    assert corner_error(photo.quad, truth) < 1
+
+
+def test_invalid_corners_are_refused():
+    photo = Photo(make_page())
+    photo.set_quad(photo.full_quad())
+    assert not photo.set_quad([[0, 0], [500, 500], [500, 0], [0, 500]])
+    assert np.array_equal(photo.quad, photo.full_quad())
+
+
+def test_stored_pages_are_lossless_and_compact():
+    page = make_page()
+    bw = np.where(page[:, :, 0] > 128, 255, 0).astype(np.uint8)
+    for image, mode in ((page, "color"), (page[:, :, 1], "gray"), (bw, "bw")):
+        stored = StoredPage.from_image(image, mode)
+        assert np.array_equal(stored.image(), image)
+        assert len(stored.data) < image.nbytes / 5
 
 
 # --- PDF ---
@@ -180,23 +136,16 @@ def test_pdf_pages_keep_order_color_and_resolution(tmp_path):
     assert b"/Width 2480 /Height 3508" in path.read_bytes()
 
 
-def test_paper_size_orientation_and_quality(tmp_path):
+def test_paper_size_and_orientation(tmp_path):
     path = tmp_path / "a.pdf"
     tall, wide = solid((9, 9, 9), (1414, 1000)), solid((9, 9, 9), (1000, 1414))
-    pdf.write_pdf(path, [lambda: (tall, False), lambda: (wide, False)], "A4")
+    pdf.write_pdf(path, [lambda: (tall, False), lambda: (wide, False)])
     sizes = [page.get_size() for page in pypdfium2.PdfDocument(path)]
     assert np.allclose(sizes, [[595.28, 841.89], [841.89, 595.28]], atol=0.05)
-    big = solid((9, 9, 9), (5000, 3535))
-    pdf.write_pdf(path, [lambda: (big, False)], "A4", pdf.QUALITIES["Yüksek"])
-    assert b"/Height 5000" in path.read_bytes()
-    pdf.write_pdf(path, [lambda: (big, False)], "A4", pdf.QUALITIES["Küçük dosya"])
-    assert b"/Height 5000" not in path.read_bytes()
 
 
-def test_cancelled_or_failed_export_leaves_no_file(tmp_path):
+def test_failed_export_leaves_no_file(tmp_path):
     path = tmp_path / "a.pdf"
-    with pytest.raises(pdf.ExportCancelled):
-        pdf.write_pdf(path, [lambda: (solid(0), False)] * 3, cancelled=lambda: True)
 
     def broken():
         raise MemoryError

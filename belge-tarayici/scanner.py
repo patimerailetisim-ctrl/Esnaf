@@ -1,6 +1,6 @@
 """Belge Tarayıcı'yı başlatır.
 
-Kullanım:  python scanner.py [fotoğraf ...]
+Kullanım:  python scanner.py [fotoğraf]
 """
 
 import sys
@@ -8,7 +8,7 @@ import sys
 
 def start() -> int:
     try:
-        from belge_tarayici.ui.app import main
+        from belge_tarayici.app import main
     except ImportError as error:
         print(f"Eksik kütüphane: {error.name}", file=sys.stderr)
         if error.name in ("tkinter", "_tkinter"):

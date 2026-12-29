@@ -12,28 +12,35 @@ import pypdfium2
 import pytest
 from PIL import Image
 
-from belge_tarayici.ui import app as app_module
-from belge_tarayici.ui.app import CORNERS, RESULT, ScannerApp
-from synth import corner_error, make_photo
+from belge_tarayici import app as app_module
+from belge_tarayici.app import DocumentScannerApp
+from synth import corner_error, make_page, make_photo, make_qr_page
+
+
+def save(folder, name, photo):
+    path = folder / name
+    Image.fromarray(photo[:, :, ::-1]).save(path, quality=95)
+    return path
 
 
 @pytest.fixture(scope="module")
 def photos(tmp_path_factory):
+    """Kullanıcının istediği beş belge türü: (dosya, gerçek köşeler)."""
     folder = tmp_path_factory.mktemp("fotoğraflar")
-    result = []
-    for i, kind in enumerate(["dark", "wood", "green"]):
-        photo, truth = make_photo(kind, angle=4 + 5 * i, tilt=0.1, seed=i, size=(900, 1200))
-        path = folder / f"şekil {i}.jpg"
-        Image.fromarray(photo[:, :, ::-1]).save(path, quality=95)
-        result.append((path, truth))
+    dense = make_page(1240, 1754)
+    dense[1300:1600] = dense[300:600]
+    scenes = {
+        "qr": dict(page=make_qr_page(300, (620, 70)), angle=5, tilt=0.1),
+        "qrsız": dict(kind="wood", angle=-6, tilt=0.1),
+        "yoğun": dict(page=dense, angle=2, tilt=0.03, fill=0.9),
+        "gölgeli": dict(kind="gray", light="shadow", angle=3, tilt=0.08),
+        "eğik": dict(kind="green", angle=24, tilt=0.25),
+    }
+    result = {}
+    for name, options in scenes.items():
+        photo, truth = make_photo(size=(1050, 1400), **options)
+        result[name] = save(folder, f"{name}.jpg", photo), truth
     return result
-
-
-class Dialogs:
-    """İletişim kutularını yanıtlar ve gösterilenleri kaydeder."""
-
-    def __init__(self):
-        self.shown, self.answer, self.path = [], True, ""
 
 
 @pytest.fixture
@@ -42,335 +49,278 @@ def ui(monkeypatch):
         root = tk.Tk()
     except tk.TclError as error:
         pytest.skip(f"Ekran yok: {error}")
-    dialogs = Dialogs()
+    app = DocumentScannerApp(root)
+    app.shown, app.answer, app.path = [], True, ""
 
-    def record(kind, value):
+    def record(kind, value=lambda: None):
         def show(_title, message, **_options):
-            dialogs.shown.append((kind, message))
-            return value() if callable(value) else value
+            app.shown.append((kind, message))
+            return value()
         return show
 
-    monkeypatch.setattr(app_module.messagebox, "showerror", record("error", None))
-    monkeypatch.setattr(app_module.messagebox, "showinfo", record("info", None))
-    monkeypatch.setattr(app_module.messagebox, "askyesno", record("ask", lambda: dialogs.answer))
-    monkeypatch.setattr(app_module.filedialog, "asksaveasfilename", lambda **_k: dialogs.path)
-    app = ScannerApp(root)
-    app.dialogs = dialogs
-    root.geometry("1200x800+0+0")
+    for name, kind in (("showerror", "error"), ("showwarning", "warning"), ("showinfo", "info")):
+        monkeypatch.setattr(app_module.messagebox, name, record(kind))
+    monkeypatch.setattr(app_module.messagebox, "askyesno", record("ask", lambda: app.answer))
+    monkeypatch.setattr(app_module.filedialog, "asksaveasfilename", lambda **_k: str(app.path))
+    monkeypatch.setattr(app_module.filedialog, "askopenfilename", lambda **_k: str(app.path))
     settle(app)
     yield app
-    unexpected = [m for kind, m in dialogs.shown if kind == "error" and "Beklenmeyen" in m]
-    if root_alive(root):
-        app.dirty = False
-        app._batch = None
-        app.quit()
-    del app, root
+    unexpected = [message for kind, message in app.shown if "Beklenmeyen" in message]
+    if alive(root):
+        app.scanned_pages.clear()
+        app.close()
     gc.collect()  # Tk nesneleri başka iş parçacığında toplanmasın
     assert not unexpected
 
 
-def root_alive(root):
+def alive(root):
     try:
         return bool(root.winfo_exists())
     except tk.TclError:
         return False
 
 
-def pump(app, condition, timeout=20.0):
+def settle(app, timeout=20):
     end = time.monotonic() + timeout
-    while not condition():
+    app.root.update()
+    while app.worker.busy:
         assert time.monotonic() < end, "zaman aşımı"
         app.root.update()
         time.sleep(0.002)
-
-
-def settle(app):
-    app.root.update()
-    pump(app, lambda: app._batch is None and app._preview is None and app._render_timer is None)
     app.root.update()
 
 
-def load(app, photos, count=3):
-    app.import_files([path for path, _ in photos[:count]])
+def buttons(app):
+    def walk(widget):
+        for child in widget.winfo_children():
+            if child.winfo_class() in ("Button", "Radiobutton"):
+                yield child
+            yield from walk(child)
+    return {child.cget("text"): child for child in walk(app.root)}
+
+
+def click(app, text):
+    buttons(app)[text].invoke()
     settle(app)
 
 
-def drag(app, start, end, steps=6):
-    v = app.viewer
-    v.event_generate("<ButtonPress-1>", x=round(start[0]), y=round(start[1]))
-    for k in range(1, steps + 1):
-        x = start[0] + (end[0] - start[0]) * k / steps
-        y = start[1] + (end[1] - start[1]) * k / steps
-        v.event_generate("<B1-Motion>", x=round(x), y=round(y))
-        app.root.update()
-    v.event_generate("<ButtonRelease-1>", x=round(end[0]), y=round(end[1]))
-    app.root.update()
-
-
 def press(app, key):
-    app.root.focus_force()
-    app.viewer.focus_force()
+    app.canvas.focus_force()
     app.root.update()
-    app.viewer.event_generate(f"<{key}>")
+    app.canvas.event_generate(f"<{key}>")
+    settle(app)
+
+
+def load(app, path):
+    app.path = path
+    press(app, "Control-o")
+
+
+def drag(app, start, end, steps=6):
+    canvas = app.canvas
+    canvas.event_generate("<Button-1>", x=round(start[0]), y=round(start[1]))
+    for k in range(1, steps + 1):
+        x, y = np.add(start, np.subtract(end, start) * k / steps)
+        canvas.event_generate("<B1-Motion>", x=round(x), y=round(y))
+        app.root.update()
+    canvas.event_generate("<ButtonRelease-1>", x=round(end[0]), y=round(end[1]))
     app.root.update()
+
+
+def edit_corners(app, path):
+    load(app, path)
+    press(app, "Return")
+    click(app, "📐 Manuel Perspektif")
+    assert not app.showing_result
 
 
 # --- Testler ---
 
 
-def test_empty_window_ignores_every_action(ui):
-    for key in ("Return", "space", "Control-s", "Control-e", "Control-r", "Control-d", "Delete", "Control-Up",
-                "Next", "Control-0", "Control-plus", "Escape", "Left"):
+def test_interface_is_the_original_one(ui):
+    """Düğmelerin adı, sırası, rengi ve pencere boyutu değişmemeli."""
+    expected = [("📁 Seç [Ctrl+O]", "#334155"), ("🔄 Döndür", "#334155"), ("⚙️ Otomatik Tara [Enter]", "#334155"),
+                ("📐 Manuel Perspektif", "#d97706"), ("S/B", "#252526"), ("Gri", "#252526"), ("Renk", "#252526"),
+                ("➕ Sayfa Ekle", "#047857"), ("💾 Görsel", "#334155"), ("📄 PDF [Ctrl+S]", "#b91c1c")]
+    found = sorted(buttons(ui).values(), key=lambda b: b.winfo_rootx())
+    assert [(b.cget("text"), b.cget("bg")) for b in found] == expected
+    assert (ui.root.winfo_width(), ui.root.winfo_height()) == (1100, 750)
+    assert ui.root.title() == "Gelişmiş Belge Tarayıcı & Akıllı Kenar Temizleme Stüdyosu"
+    assert ui.color_mode.get() == "bw"
+    assert ui.status_label.cget("text") == "Durum: Hazır | Hafızadaki Sayfa: 0"
+
+
+@pytest.mark.parametrize("name", ["qr", "qrsız", "yoğun", "gölgeli", "eğik"])
+def test_whole_page_is_scanned(ui, photos, name):
+    path, truth = photos[name]
+    load(ui, path)
+    press(ui, "Return")
+    assert ui.showing_result and not ui.shown
+    assert corner_error(ui.photo.quad, truth) < 1.5
+    result = ui.processed_image
+    assert set(np.unique(result)) == {0, 255}
+    assert result.shape[1] / result.shape[0] == pytest.approx(1 / np.sqrt(2), rel=0.02)
+    border = np.concatenate([np.rot90(result, k)[:12].ravel() for k in range(4)])
+    assert border.mean() > 250  # masa zemini kalmadı
+    assert 0.02 < (result == 0).mean() < 0.35  # yazı var, sayfa beyaz
+
+
+def test_actions_without_an_image_only_warn(ui):
+    for text in buttons(ui):
+        if "Seç" not in text:
+            click(ui, text)
+    for key in ("Control-r", "Button-4", "Control-s"):
         press(ui, key)
-    ui.viewer.event_generate("<Button-4>", x=50, y=50)
     drag(ui, (100, 100), (200, 200))
-    ui.apply_settings_to_all()
-    assert ui.pdf_button.instate(["disabled"]) and not ui.dialogs.shown
+    assert {kind for kind, _ in ui.shown} == {"error", "warning"}
 
 
-def test_import_finds_corners_and_enter_shows_result(ui, photos):
-    load(ui, photos)
-    assert [p.name for p in ui.document.pages] == [p.name for p, _ in photos]
-    for page, (_, truth) in zip(ui.document.pages, photos):
-        assert page.detected and corner_error(page.quad, truth) < 1
-    assert ui.view_mode == CORNERS and ui.document.current_index == 0
-    assert np.allclose(ui.viewer.quad, ui.document.current.quad)
-    press(ui, "Return")
-    settle(ui)
-    assert ui.view_mode == RESULT and ui.viewer.quad is None
-    assert np.array_equal(ui.viewer.image, ui.document.current.render())
-    press(ui, "space")
-    settle(ui)
-    assert ui.view_mode == CORNERS and ui.viewer.image.shape[:2] == (1200, 900)
+def test_manual_correction_flow(ui, photos):
+    path, _ = photos["qrsız"]
+    edit_corners(ui, path)
+    before = ui.photo.quad.copy()
+    drag(ui, ui._screen_points()[2], np.subtract(ui._screen_points()[2], (60, 80)))
+    expected = before[2] - np.array([60, 80]) / ui.scale_factor
+    assert np.allclose(ui.photo.quad[2], expected, atol=1.5 / ui.scale_factor)
+    assert np.array_equal(ui.photo.quad[[0, 1, 3]], before[[0, 1, 3]])
+    manual = ui.photo.quad.copy()
+    click(ui, "📐 Manuel Perspektif")
+    assert ui.showing_result and np.array_equal(ui.photo.quad, manual)
+    assert np.array_equal(ui.processed_image, ui.photo.render(manual, "bw"))
 
 
-def test_each_corner_moves_independently_while_zoomed(ui, photos):
-    load(ui, photos, 1)
-    v = ui.viewer
+def test_manual_correction_works_before_any_scan(ui, photos):
+    load(ui, photos["qr"][0])
+    click(ui, "📐 Manuel Perspektif")
+    assert np.array_equal(ui.photo.quad, ui.photo.full_quad()) and not ui.showing_result
+    click(ui, "📐 Manuel Perspektif")
+    assert ui.showing_result
+
+
+def test_zoom_pan_and_resize_never_move_corners(ui, photos):
+    edit_corners(ui, photos["eğik"][0])
+    before = ui.photo.quad.copy()
     for corner in range(4):
-        v.fit()
-        before = v.quad.copy()
-        sx, sy = v.to_screen(*before[corner])
-        for _ in range(4):
-            v.event_generate("<Button-4>", x=round(sx), y=round(sy))
-        ui.root.update()
-        assert np.array_equal(v.quad, before)  # yakınlaştırma köşeyi değiştirmez
-        start = v.to_screen(*before[corner])
+        ui.zoom_scale, ui.pan = 1.0, [0.0, 0.0]
+        for _ in range(6):
+            x, y = ui._screen_points()[corner]
+            ui.canvas.event_generate("<Button-4>", x=round(x), y=round(y))
+            ui.root.update()
+        assert ui.zoom_scale > 2 and np.array_equal(ui.photo.quad, before)
+        x, y = ui._screen_points()[corner]
+        assert 0 <= x <= ui.canvas.winfo_width() and 0 <= y <= ui.canvas.winfo_height()
         inward = np.sign(before.mean(axis=0) - before[corner])
-        drag(ui, start, np.add(start, inward * [40, 25]))
-        expected = before.copy()
-        expected[corner] += inward * np.array([40, 25]) / v.scale_factor
-        assert np.allclose(v.quad, expected, atol=1.5 / v.scale_factor)
-        assert np.allclose(ui.document.current.quad, v.quad)
+        drag(ui, (x, y), (x, y) + inward * 30)  # yakınken de tam yerine taşınır
+        moved = ui.photo.quad[corner] - before[corner]
+        assert np.allclose(moved, inward * 30 / ui.scale_factor, atol=1.5 / ui.scale_factor)
+        ui.photo.set_quad(before)
+    middle = ui.canvas.winfo_width() // 2, ui.canvas.winfo_height() // 2
+    drag(ui, middle, np.add(middle, (50, 40)))
+    ui.root.geometry("800x600")
     settle(ui)
-
-
-def test_wheel_zoom_keeps_the_point_under_the_cursor(ui, photos):
-    load(ui, photos, 1)
-    v = ui.viewer
-    v.zoom_by(4)
-    point = v.to_image(200, 250)
-    for button in (4, 4, 5):
-        v.event_generate(f"<Button-{button}>", x=200, y=250)
-        ui.root.update()
-        assert np.allclose(v.to_image(200, 250), point)
-
-
-def test_resize_and_pan_do_not_change_corners(ui, photos):
-    load(ui, photos, 1)
-    before = ui.viewer.quad.copy()
-    for size in ("950x650", "1300x700", "1000x850"):
-        ui.root.geometry(size)
-        settle(ui)
-        v = ui.viewer
-        left, top = v.to_screen(0, 0)
-        right, bottom = v.to_screen(900, 1200)
-        assert 0 <= left < right <= v.winfo_width() and 0 <= top < bottom <= v.winfo_height()
-    ui.viewer.zoom_by(5)
-    drag(ui, (300, 300), (340, 380))
-    assert np.array_equal(ui.viewer.quad, before)
-
-
-def test_corner_cannot_leave_the_image_or_cross(ui, photos):
-    load(ui, photos, 1)
-    v = ui.viewer
-    drag(ui, v.to_screen(*v.quad[0]), (-500, -500))
-    assert v.quad[0].tolist() == [0, 0]
-    before = v.quad.copy()
-    drag(ui, v.to_screen(*v.quad[0]), v.to_screen(890, 1190))  # karşı köşenin ötesi
-    assert np.array_equal(v.quad, before)
-    assert np.array_equal(ui.document.current.quad, before)
+    ui.root.geometry("1200x850")
     settle(ui)
+    assert np.array_equal(ui.photo.quad, before)
 
 
-def test_arrow_keys_nudge_the_selected_corner(ui, photos):
-    load(ui, photos, 1)
-    v = ui.viewer
-    drag(ui, v.to_screen(*v.quad[1]), v.to_screen(*v.quad[1]))
-    x, y = v.quad[1]
-    press(ui, "Left")
-    press(ui, "Shift-Down")
-    assert np.allclose(v.quad[1], [x - 1, y + 10])
-    settle(ui)
+def test_corners_stay_inside_and_cannot_cross(ui, photos):
+    edit_corners(ui, photos["qrsız"][0])
+    drag(ui, ui._screen_points()[0], (-400, -400))
+    assert ui.photo.quad[0].tolist() == [0, 0]
+    before = ui.photo.quad.copy()
+    drag(ui, ui._screen_points()[0], np.add(ui._screen_points()[2], (15, 15)))
+    assert np.array_equal(ui.photo.quad, before)
 
 
-def test_manual_corners_drive_the_result_and_survive_enter(ui, photos):
-    load(ui, photos, 1)
-    v = ui.viewer
-    drag(ui, v.to_screen(*v.quad[2]), v.to_screen(*(v.quad[2] - [150, 200])))
-    manual = ui.document.current.quad.copy()
+def test_unfound_document_opens_manual_correction(ui, tmp_path):
+    blank = np.full((900, 700, 3), 128, np.uint8)
+    load(ui, save(tmp_path, "boş.png", blank))
     press(ui, "Return")
-    settle(ui)
-    assert np.array_equal(ui.document.current.quad, manual)
-    assert np.array_equal(v.image, ui.document.current.render())
-    press(ui, "Control-d")  # yeniden otomatik tarama elle ayarı bilerek siler
-    settle(ui)
-    assert corner_error(ui.document.current.quad, photos[0][1]) < 1 and ui.view_mode == RESULT
+    assert not ui.showing_result and np.array_equal(ui.photo.quad, ui.photo.full_quad())
+    assert "bulunamadı" in ui.status_label.cget("text")
 
 
-def test_rotation_in_both_views(ui, photos):
-    load(ui, photos, 1)
-    page = ui.document.current
+def test_mode_change_rotation_and_new_image(ui, photos):
+    load(ui, photos["qr"][0])
+    press(ui, "Return")
+    quad = ui.photo.quad.copy()
+    click(ui, "Renk")
+    assert ui.processed_image.ndim == 3 and np.array_equal(ui.photo.quad, quad)
+    click(ui, "Gri")
+    assert ui.processed_image.ndim == 2 and len(np.unique(ui.processed_image)) > 10
+    shape = ui.processed_image.shape
     press(ui, "Control-r")
-    settle(ui)
-    assert ui.viewer.image.shape[:2] == (900, 1200) and np.allclose(ui.viewer.quad, page.quad)
-    press(ui, "Return")
-    settle(ui)
-    assert ui.viewer.image.shape[1] > ui.viewer.image.shape[0]
-    press(ui, "Control-Shift-R")
-    settle(ui)
-    assert page.turns == 0 and ui.viewer.image.shape[1] < ui.viewer.image.shape[0]
+    assert ui.processed_image.shape == shape[::-1] and ui.showing_result
+    click(ui, "📐 Manuel Perspektif")
+    click(ui, "📐 Manuel Perspektif")
+    assert ui.processed_image.shape == pytest.approx(shape[::-1], abs=2)
+    load(ui, photos["eğik"][0])
+    assert ui.processed_image is None  # eski belge yeni belge gibi kaydedilemez
+    click(ui, "➕ Sayfa Ekle")
+    assert not ui.scanned_pages and ui.shown[-1][0] == "warning"
 
 
-def test_settings_update_result_and_are_kept_per_page(ui, photos):
-    load(ui, photos)
-    ui.settings.mode.set("bw")
-    ui.settings._changed()
-    for value in range(-60, 61, 10):  # kaydırıcıyı sürükler gibi
-        ui.settings.sliders["brightness"].set(value)
-        ui.root.update()
-    settle(ui)
-    assert ui.view_mode == RESULT and set(np.unique(ui.viewer.image)) == {0, 255}
-    assert ui.document.current.settings.brightness == 60
-    ui.select_page(1)
-    settle(ui)
-    assert ui.settings.mode.get() == "color" and ui.viewer.image.ndim == 3
-    ui.select_page(0)
-    settle(ui)
-    assert ui.settings.mode.get() == "bw" and round(ui.settings.sliders["brightness"].get()) == 60
-    ui.apply_settings_to_all()
-    settle(ui)
-    assert {p.settings for p in ui.document.pages} == {ui.settings.current()}
-    assert all(p.thumbnail.ndim == 2 for p in ui.document.pages)
-
-
-def test_rapid_page_switching_never_shows_a_stale_result(ui, photos):
-    load(ui, photos)
-    ui.set_view(RESULT)
-    for index in [1, 2, 0, 2, 1, 0, 2]:
-        ui.select_page(index)
-        ui.root.update()
-    settle(ui)
-    assert np.array_equal(ui.viewer.image, ui.document.pages[2].render())
-
-
-def test_page_buttons_and_drag_reorder(ui, photos):
-    load(ui, photos)
-    a, b, c = ui.document.pages
-    press(ui, "Control-Down")
-    assert ui.document.pages == [b, a, c] and ui.document.current is a
-    ui.up_button.invoke()
-    assert ui.document.pages == [a, b, c]
-    canvas, card = ui.page_list.canvas, ui.page_list.card
-    canvas.event_generate("<ButtonPress-1>", x=60, y=card // 2)
-    for y in range(card // 2, card * 2 + 20, 25):
-        canvas.event_generate("<B1-Motion>", x=60, y=y)
-        ui.root.update()
-    canvas.event_generate("<ButtonRelease-1>", x=60, y=card * 2 + 10)
-    assert ui.document.pages == [b, a, c] and ui.document.current is a
-    ui.duplicate_button.invoke()
-    assert len(ui.document) == 4 and ui.document.current_index == 2
-    ui.dialogs.answer = False
-    ui.delete_button.invoke()
-    assert len(ui.document) == 4
-    ui.dialogs.answer = True
-    for remaining in (3, 2, 1, 0):
-        press(ui, "Delete")
-        settle(ui)
-        assert len(ui.document) == remaining
-    assert ui.viewer.image is None and ui.delete_button.instate(["disabled"])
-
-
-def test_pdf_export_from_the_ui(ui, photos, tmp_path):
-    load(ui, photos)
-    ui.move_page(2, 0)
-    ui.dialogs.path = str(tmp_path / "çıktı.pdf")
-    assert ui.dirty
+def test_multi_page_pdf_keeps_order_and_colors(ui, photos, tmp_path):
+    expected = []
+    for name, mode in (("eğik", "Renk"), ("qr", "S/B"), ("gölgeli", "Gri")):
+        load(ui, photos[name][0])
+        click(ui, mode)
+        press(ui, "Return")
+        click(ui, "➕ Sayfa Ekle")
+        expected.append(Image.fromarray(ui.processed_image[..., ::-1] if mode == "Renk" else ui.processed_image))
+    assert "Hafızadaki Sayfa: 3" in ui.status_label.cget("text")
+    ui.path = tmp_path / "olmayan klasör" / "a.pdf"
     press(ui, "Control-s")
-    settle(ui)
-    document = pypdfium2.PdfDocument(ui.dialogs.path)
+    assert ui.shown[-1][0] == "error" and len(ui.scanned_pages) == 3  # hata sayfaları silmez
+    ui.path = tmp_path / "çıktı ğüş.pdf"
+    press(ui, "Control-s")
+    assert ui.shown[-1] == ("info", "Toplam 3 sayfalı temiz PDF kaydedildi!") and not ui.scanned_pages
+    document = pypdfium2.PdfDocument(ui.path)
     assert len(document) == 3
-    for pdf_page, page in zip(document, ui.document.pages):
-        images = Image.fromarray(page.render()[:, :, ::-1]), pdf_page.render(scale=2).to_pil().convert("RGB")
-        expected, actual = (np.asarray(i.resize((59, 84), Image.Resampling.BOX), float) for i in images)
-        assert np.corrcoef(expected.ravel(), actual.ravel())[0, 1] > 0.97
-    assert not ui.dirty and len(ui.document) == 3  # sayfalar kaybolmaz
-    assert ui.dialogs.shown[-1][0] == "info"
+    for pdf_page, image in zip(document, expected):
+        a, b = (np.asarray(i.convert("RGB").resize((59, 84), Image.Resampling.BOX), float).ravel()
+                for i in (image, pdf_page.render(scale=2).to_pil()))
+        assert np.corrcoef(a, b)[0, 1] > 0.97
 
 
-def test_image_export_formats_and_errors(ui, photos, tmp_path):
-    load(ui, photos, 1)
-    for name in ("a.jpg", "b.png", "c.tif"):
-        ui.dialogs.path = str(tmp_path / name)
-        ui.image_button.invoke()
-        settle(ui)
-        assert Image.open(tmp_path / name).size == ui.document.current.render().shape[1::-1]
-    for bad in (tmp_path / "x.gif", tmp_path / "olmayan klasör" / "x.jpg"):
-        ui.dialogs.path = str(bad)
-        ui.image_button.invoke()
-        settle(ui)
-        assert ui.dialogs.shown[-1][0] == "error"
-    ui.dialogs.path = str(tmp_path / "olmayan" / "x.pdf")
-    ui.pdf_button.invoke()
-    settle(ui)
-    assert ui.dialogs.shown[-1][0] == "error" and ui.dirty
-
-
-def test_bad_file_does_not_stop_the_others(ui, photos, tmp_path):
+def test_image_export_and_bad_input(ui, photos, tmp_path):
+    load(ui, photos["qr"][0])
+    press(ui, "Return")
+    for name in ("şık.jpg", "şık.png"):
+        ui.path = tmp_path / name
+        click(ui, "💾 Görsel")
+        assert Image.open(ui.path).size == ui.processed_image.shape[::-1]
     broken = tmp_path / "bozuk.jpg"
     broken.write_bytes(b"\xff\xd8\xff gorsel degil")
-    ui.import_files([photos[0][0], broken, tmp_path / "yok.png", photos[1][0]])
-    settle(ui)
-    assert len(ui.document) == 2
-    kind, message = ui.dialogs.shown[-1]
-    assert kind == "error" and "bozuk.jpg" in message and "yok.png" in message
+    current = ui.photo
+    load(ui, broken)
+    assert ui.shown[-1][0] == "error" and ui.photo is current
 
 
-def test_window_stays_responsive_and_cancel_works(ui, photos, tmp_path):
-    ui.import_files([photos[i % 3][0] for i in range(12)])
+def test_window_does_not_freeze_during_scan(ui, tmp_path):
+    photo, _ = make_photo(size=(3000, 4000))
+    load(ui, save(tmp_path, "büyük.jpg", photo))
+    ui.canvas.focus_force()
+    ui.root.update()
+    ui.canvas.event_generate("<Return>")
     longest, last = 0.0, time.monotonic()
-    while ui._batch is not None:
+    for _ in range(5):
+        ui.canvas.event_generate("<Return>")  # sabırsız kullanıcı
+    while ui.worker.busy:
         ui.root.update()
         now = time.monotonic()
         longest, last = max(longest, now - last), now
-        if len(ui.document) == 5:
-            press(ui, "Escape")
         time.sleep(0.001)
-    assert longest < 0.4
-    assert 5 <= len(ui.document) < 12 and "iptal" not in ui.dialogs.shown
-    settle(ui)
-    path = tmp_path / "iptal.pdf"
-    ui.export_pdf(path)
-    ui.cancel_batch()
-    settle(ui)
-    assert not path.exists() and ui.dirty
+    assert longest < 0.4 and ui.showing_result
 
 
-def test_close_asks_when_there_is_unsaved_work(ui, photos):
-    load(ui, photos, 1)
-    ui.dialogs.answer = False
-    ui.quit()
-    assert root_alive(ui.root)
-    ui.dialogs.answer = True
-    ui.quit()
-    assert not root_alive(ui.root)
+def test_close_asks_about_unsaved_pages(ui, photos):
+    load(ui, photos["qr"][0])
+    press(ui, "Return")
+    click(ui, "➕ Sayfa Ekle")
+    ui.answer = False
+    ui.close()
+    assert alive(ui.root)
+    ui.answer = True
+    ui.close()
+    assert not alive(ui.root)

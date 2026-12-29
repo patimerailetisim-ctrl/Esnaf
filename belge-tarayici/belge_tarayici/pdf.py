@@ -11,9 +11,7 @@ import io
 import os
 import zlib
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
 
-import cv2
 import numpy as np
 
 from .imaging import atomic_output, to_pil
@@ -26,23 +24,7 @@ PAPER_SIZES = {
     "Letter": (612.0, 792.0),
     FIT_DOCUMENT: None,
 }
-
-
-@dataclass(frozen=True)
-class Quality:
-    jpeg_quality: int
-    max_dpi: int | None  # None: çözünürlük hiç düşürülmez
-
-
-QUALITIES = {
-    "Yüksek": Quality(93, None),
-    "Dengeli": Quality(85, 300),
-    "Küçük dosya": Quality(70, 200),
-}
-
-
-class ExportCancelled(Exception):
-    pass
+JPEG_QUALITY = 93  # çözünürlük hiçbir zaman düşürülmez
 
 
 def page_geometry(width: int, height: int, paper: str) -> tuple[float, float, float, float]:
@@ -60,9 +42,7 @@ def write_pdf(
     path: str | os.PathLike,
     pages: Iterable[Callable[[], tuple[np.ndarray, bool]]],
     paper: str = "A4",
-    quality: Quality = QUALITIES["Yüksek"],
     progress: Callable[[int], None] | None = None,
-    cancelled: Callable[[], bool] = lambda: False,
 ) -> int:
     """PDF'i yazar ve sayfa sayısını döndürür.
 
@@ -71,14 +51,10 @@ def write_pdf(
     with atomic_output(path) as stream:
         writer = _PdfWriter(stream)
         for number, render in enumerate(pages, 1):
-            if cancelled():
-                raise ExportCancelled
             image, bilevel = render()
-            writer.add_page(image, bilevel, paper, quality)
+            writer.add_page(image, bilevel, paper)
             if progress:
                 progress(number)
-        if cancelled():
-            raise ExportCancelled
         if not writer.page_ids:
             raise ValueError("Kaydedilecek sayfa yok.")
         writer.finish()
@@ -111,16 +87,11 @@ class _PdfWriter:
         body = f"<< {header} /Length {len(data)} >>\nstream\n".encode() + data + b"\nendstream"
         return self._object(body)
 
-    def add_page(self, image: np.ndarray, bilevel: bool, paper: str, quality: Quality) -> None:
+    def add_page(self, image: np.ndarray, bilevel: bool, paper: str) -> None:
         height, width = image.shape[:2]
         page_w, page_h, draw_w, draw_h = page_geometry(width, height, paper)
-        if quality.max_dpi and not bilevel:
-            scale = quality.max_dpi * draw_w / 72 / width
-            if scale < 0.95:
-                size = (max(1, round(width * scale)), max(1, round(height * scale)))
-                image = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
 
-        header, data = _encode(image, bilevel, quality)
+        header, data = _encode(image, bilevel)
         image_id = self._stream_object(header, data)
         left, bottom = (page_w - draw_w) / 2, (page_h - draw_h) / 2
         content = f"q {draw_w:.4f} 0 0 {draw_h:.4f} {left:.4f} {bottom:.4f} cm /Im0 Do Q".encode()
@@ -146,7 +117,7 @@ class _PdfWriter:
         )
 
 
-def _encode(image: np.ndarray, bilevel: bool, quality: Quality) -> tuple[str, bytes]:
+def _encode(image: np.ndarray, bilevel: bool) -> tuple[str, bytes]:
     """PDF görsel sözlüğü başlığını ve sıkıştırılmış veriyi üretir."""
     pil = to_pil(image, bilevel)
     header = f"/Type /XObject /Subtype /Image /Width {pil.width} /Height {pil.height}"
@@ -154,8 +125,7 @@ def _encode(image: np.ndarray, bilevel: bool, quality: Quality) -> tuple[str, by
         header += " /ColorSpace /DeviceGray /BitsPerComponent 1"
         return f"{header} /Filter /FlateDecode", zlib.compress(pil.tobytes(), 9)
     buffer = io.BytesIO()
-    pil.save(buffer, "JPEG", quality=quality.jpeg_quality, optimize=True,
-             subsampling=0 if quality.max_dpi is None else 2)
+    pil.save(buffer, "JPEG", quality=JPEG_QUALITY, optimize=True, subsampling=0)
     space = "/DeviceGray" if image.ndim == 2 else "/DeviceRGB"
     return f"{header} /ColorSpace {space} /BitsPerComponent 8 /Filter /DCTDecode", buffer.getvalue()
 

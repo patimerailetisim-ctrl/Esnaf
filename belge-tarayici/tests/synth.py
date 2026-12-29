@@ -99,3 +99,20 @@ def corner_error(found, truth) -> float:
     diagonal = np.linalg.norm(truth[2] - truth[0])
     best = min(np.linalg.norm(np.roll(found, k, axis=0) - truth, axis=1).max() for k in range(4))
     return float(best / diagonal * 100)
+
+
+def make_qr(size: int, text="https://example.com/belge/2024/17") -> np.ndarray:
+    """Beyaz sessiz bölgesiyle birlikte gerçek bir QR kodu (BGR)."""
+    code = cv2.QRCodeEncoder.create().encode(text)
+    code = cv2.resize(code, (size, size), interpolation=cv2.INTER_NEAREST)
+    return cv2.cvtColor(code, cv2.COLOR_GRAY2BGR)
+
+
+def make_qr_page(qr_size=260, position=(660, 80), paper=(250, 250, 250), table=True, box=False) -> np.ndarray:
+    """Üzerinde QR kodu, istenirse içi dolu koyu kare de bulunan sayfa."""
+    page = make_page(table=table, paper=paper)
+    x, y = position
+    page[y : y + qr_size, x : x + qr_size] = make_qr(qr_size)
+    if box:
+        page[980:1330, 120:480] = (40, 30, 30)
+    return page
